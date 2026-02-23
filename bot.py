@@ -1,40 +1,38 @@
-import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes, ConversationHandler
+from telegram.ext import Updater, CommandHandler, MessageHandler, Filters, CallbackQueryHandler, ConversationHandler, CallbackContext
+import logging
 
 BOT_TOKEN = "7302030428:AAGuvNh380ffxRfXwops11dhGXt0Ld-JoMk"
 CHANNEL_USERNAME = "@Ibrat_reading"
 
-# Bosqichlar
 ISM, KITOB = range(2)
 
 logging.basicConfig(level=logging.INFO)
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+def start(update: Update, context: CallbackContext):
     keyboard = [[InlineKeyboardButton("✅ Kanalga qo'shildim", callback_data="joined")]]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text(
-        f"Assalomu alaykum! 👋\n\n"
-        f"Davom etish uchun avval kanalimizga qo'shiling 👇\n"
-        f"👉 https://t.me/Ibrat_reading\n\n"
-        f"Qo'shilgandan so'ng pastdagi tugmani bosing ✅",
+    update.message.reply_text(
+        "Assalomu alaykum! 👋\n\n"
+        "Davom etish uchun avval kanalimizga qo'shiling 👇\n"
+        "👉 https://t.me/Ibrat_reading\n\n"
+        "Qo'shilgandan so'ng pastdagi tugmani bosing ✅",
         reply_markup=reply_markup
     )
 
-async def check_joined(update: Update, context: ContextTypes.DEFAULT_TYPE):
+def check_joined(update: Update, context: CallbackContext):
     query = update.callback_query
-    await query.answer()
-    
+    query.answer()
     user_id = query.from_user.id
     try:
-        member = await context.bot.get_chat_member(CHANNEL_USERNAME, user_id)
+        member = context.bot.get_chat_member(CHANNEL_USERNAME, user_id)
         if member.status in ["member", "administrator", "creator"]:
-            await query.message.reply_text("✅ Ajoyib! Endi ism-familiyangizni yozing 👇\n\nMisol: Abdullayev Jasur")
+            query.message.reply_text("✅ Ajoyib! Endi ism-familiyangizni yozing 👇\n\nMisol: Abdullayev Jasur")
             return ISM
         else:
             keyboard = [[InlineKeyboardButton("✅ Kanalga qo'shildim", callback_data="joined")]]
             reply_markup = InlineKeyboardMarkup(keyboard)
-            await query.message.reply_text(
+            query.message.reply_text(
                 "❌ Siz hali kanalga qo'shilmadingiz!\n\n"
                 "👉 https://t.me/Ibrat_reading\n\n"
                 "Qo'shilgandan so'ng tugmani bosing:",
@@ -44,25 +42,25 @@ async def check_joined(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         keyboard = [[InlineKeyboardButton("✅ Kanalga qo'shildim", callback_data="joined")]]
         reply_markup = InlineKeyboardMarkup(keyboard)
-        await query.message.reply_text(
+        query.message.reply_text(
             "❌ Tekshirib bo'lmadi. Iltimos kanalga qo'shiling:\n"
             "👉 https://t.me/Ibrat_reading",
             reply_markup=reply_markup
         )
         return ConversationHandler.END
 
-async def ism_olish(update: Update, context: ContextTypes.DEFAULT_TYPE):
+def ism_olish(update: Update, context: CallbackContext):
     context.user_data["ism"] = update.message.text
-    await update.message.reply_text(
+    update.message.reply_text(
         f"✅ Rahmat, {update.message.text}!\n\n"
         f"Endi o'qimoqchi bo'lgan kitob nomini yozing 📚"
     )
     return KITOB
 
-async def kitob_olish(update: Update, context: ContextTypes.DEFAULT_TYPE):
+def kitob_olish(update: Update, context: CallbackContext):
     kitob = update.message.text
     ism = context.user_data.get("ism", "")
-    await update.message.reply_text(
+    update.message.reply_text(
         f"🎉 Muvaffaqiyatli bajarildi!\n\n"
         f"👤 Ism: {ism}\n"
         f"📖 Kitob: {kitob}\n\n"
@@ -71,22 +69,24 @@ async def kitob_olish(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 def main():
-    app = Application.builder().token(BOT_TOKEN).build()
-    
+    updater = Updater(BOT_TOKEN)
+    dp = updater.dispatcher
+
     conv_handler = ConversationHandler(
         entry_points=[CallbackQueryHandler(check_joined, pattern="joined")],
         states={
-            ISM: [MessageHandler(filters.TEXT & ~filters.COMMAND, ism_olish)],
-            KITOB: [MessageHandler(filters.TEXT & ~filters.COMMAND, kitob_olish)],
+            ISM: [MessageHandler(Filters.text & ~Filters.command, ism_olish)],
+            KITOB: [MessageHandler(Filters.text & ~Filters.command, kitob_olish)],
         },
         fallbacks=[CommandHandler("start", start)],
     )
-    
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(conv_handler)
-    
+
+    dp.add_handler(CommandHandler("start", start))
+    dp.add_handler(conv_handler)
+
     print("Bot ishga tushdi! ✅")
-    app.run_polling()
+    updater.start_polling()
+    updater.idle()
 
 if __name__ == "__main__":
     main()
